@@ -2365,13 +2365,17 @@ function editCh(id){
     // Si le temps de conduite a changé, effacer les valeurs stockées dans le pointage pour ce chantier
     var condChanged=(oldCondE!==ch.condEcouflant||oldCondF!==ch.condFontevraud);
     if(condChanged&&D.pointages){
-      var resetCount=0;
+      var resetCount=0,keptCount=0;
       Object.keys(D.pointages).forEach(function(k){
         if(k.indexOf("conduite")>=0){
+          // Ne JAMAIS effacer une conduite déjà validée (heures confirmées)
+          var _keep=false;
+          try{var _o=JSON.parse(D.pointages[k]);if(_o&&_o.validated)_keep=true;}catch(e){}
+          if(_keep){keptCount++;return;}
           delete D.pointages[k];resetCount++;
         }
       });
-      if(resetCount>0)showToast("🔄 "+resetCount+" valeur(s) de conduite réinitialisées suite à la modification du chantier");
+      if(resetCount>0||keptCount>0)showToast("🔄 "+resetCount+" conduite(s) non validée(s) réinitialisée(s)"+(keptCount?" — "+keptCount+" validée(s) conservée(s)":""));
     }
     saveNow();modal.remove();RC();
   };
