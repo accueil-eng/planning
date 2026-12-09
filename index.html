@@ -5101,7 +5101,7 @@ function addChantierFromGantt(pre){
   var modal=document.createElement("div");modal.id="gantt-add-modal";
   modal.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center";
   var box=document.createElement("div");
-  box.style.cssText="background:#fff;border-radius:14px;padding:24px 28px;max-width:420px;width:92%;box-shadow:0 16px 48px rgba(0,0,0,.2);font-family:DM Sans,sans-serif";
+  box.style.cssText="background:#fff;border-radius:14px;padding:24px 28px;max-width:420px;width:92%;max-height:92vh;overflow-y:auto;box-shadow:0 16px 48px rgba(0,0,0,.2);font-family:DM Sans,sans-serif";
 
   var title=document.createElement("div");title.style.cssText="font-family:Syne,sans-serif;font-weight:800;font-size:15px;margin-bottom:4px;color:#1a1916";title.textContent="+ Nouveau chantier";
   var sub=document.createElement("div");sub.style.cssText="font-size:11px;color:#7a746c;margin-bottom:16px";
@@ -5142,7 +5142,14 @@ function addChantierFromGantt(pre){
   var sep=document.createElement("div");sep.style.cssText="font-size:11px;font-weight:700;color:#7c3aed;margin-bottom:8px;margin-top:4px;padding:4px 8px;background:#ede9fe;border-radius:5px";sep.textContent="Période prévisionnelle";box.appendChild(sep);
   var fDP=mkRow("Début prévisionnel",Object.assign(document.createElement("input"),{type:"date",style:"flex:1;height:32px;border:1px solid #c4b5fd;border-radius:6px;padding:0 8px;font-size:12px;outline:none"}));
   var fFP=mkRow("Fin prévisionnelle",Object.assign(document.createElement("input"),{type:"date",style:"flex:1;height:32px;border:1px solid #c4b5fd;border-radius:6px;padding:0 8px;font-size:12px;outline:none"}));
-  if(pre){fNom.value=String(pre.nom||"").slice(0,80);fAdr.value=String(pre.adresse||"").slice(0,100);fCp.value=String(pre.cp||"").slice(0,10);fVille.value=String(pre.ville||"").slice(0,60);}
+  function fillPre(){fNom.value=String(pre.nom||"").slice(0,80);fAdr.value=String(pre.adresse||"").slice(0,100);fCp.value=String(pre.cp||"").slice(0,10);fVille.value=String(pre.ville||"").slice(0,60);}
+  if(pre)fillPre();
+  else if(navigator.clipboard&&navigator.clipboard.readText){
+    var pasteBtn=document.createElement("button");pasteBtn.type="button";pasteBtn.textContent="📋 Coller depuis Dossiers et devis";
+    pasteBtn.style.cssText="width:100%;height:32px;margin:-4px 0 12px;background:#f0fdf4;color:#166534;border:1px solid #86efac;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer";
+    pasteBtn.onclick=function(){navigator.clipboard.readText().then(function(t){var p=decodeDevisPlanning(t);if(!p){showToast("Rien à coller : cliquez d'abord sur « Envoyer au prévisionnel » dans Dossiers et devis");return;}pre=p;fillPre();pasteBtn.textContent="✅ Devis n° "+(p.devis||"")+" collé";}).catch(function(){showToast("Le navigateur a refusé l'accès au presse-papiers");});};
+    box.insertBefore(pasteBtn,fRef.parentNode);
+  }
 
   // Color picker
   var fColor=mkRow("Couleur",document.createElement("div"));
@@ -9529,10 +9536,13 @@ setTimeout(_fixColWidth,100);
 })();
 
 // ── Import d'un chantier accepté depuis « Dossiers et devis » (lien #prev=…) ──
+function decodeDevisPlanning(t){
+  t=String(t||"").trim();var m=t.match(/prev=([A-Za-z0-9_\-]+)/)||t.match(/^DEVIS-PLANNING:([A-Za-z0-9_\-]+)$/);if(!m)return null;
+  try{var b=m[1].replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";var o=JSON.parse(decodeURIComponent(escape(atob(b))));return o&&typeof o==="object"?o:null;}catch(e){return null;}
+}
 (function(){
-  var m=(location.hash||"").match(/[#&]prev=([A-Za-z0-9_\-]+)/);if(!m)return;
-  var pre=null;
-  try{var b=m[1].replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";pre=JSON.parse(decodeURIComponent(escape(atob(b))));}catch(e){pre=null;}
+  var m=(location.hash||"").match(/[#&]prev=([A-Za-z0-9_\-]+)/)||(location.search||"").match(/[?&]prev=([A-Za-z0-9_\-]+)/);if(!m)return;
+  var pre=decodeDevisPlanning("prev="+m[1]);
   if(!pre||typeof pre!=="object")return;
   var n=0,ready=0;
   var t=setInterval(function(){
@@ -9540,7 +9550,7 @@ setTimeout(_fixColWidth,100);
     try{if(!_currentProfile||typeof getEffectiveTabs!=="function"||getEffectiveTabs().indexOf("gantt")<0||!D||!D.chantiers){ready=0;return;}}catch(e){return;}
     if(++ready<4)return; // laisse le temps aux données du cloud d'arriver
     clearInterval(t);
-    try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
+    try{history.replaceState(null,"",location.pathname);}catch(e){}
     TAB("gantt");
     var dup=(D.chantiers||[]).filter(function(c){return pre.devis&&c.devisRef===String(pre.devis);})[0];
     if(dup){showToast("Ce chantier est déjà dans le prévisionnel ("+(dup.ref||"")+" "+(dup.nom||"")+")");return;}
