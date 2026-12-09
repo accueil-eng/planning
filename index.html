@@ -1270,7 +1270,7 @@ function _doGithubSave(retryCount){
             try{
               var b64=fresh.content.split("\n").join("");
               var remoteD=JSON.parse(decodeURIComponent(escape(atob(b64))));
-              D=_deepMergePreferLocal(remoteD,D);
+              D=_deepMergePreferLocal(remoteD,D);try{reapplyPurges();}catch(e){}
               localStorage.setItem(SK, JSON.stringify(D));
             }catch(e){console.log("Fusion anti-écrasement impossible, nouvelle tentative avec les données locales:",e);}
           }
@@ -2467,7 +2467,7 @@ function RC(){
     var eb=document.createElement("button");eb.className="btn";eb.style.cssText="font-size:11px;padding:2px 8px;margin-right:4px";eb.textContent="✏️";
     eb.onclick=(function(cid){return function(){editCh(cid);};})(ch.id);
     card.appendChild(eb);
-    var xb=document.createElement("button");xb.className="bico";xb.textContent="×";
+    var xb=document.createElement("button");xb.className="bico";xb.textContent="×";xb.title="Départ du salarié";
     xb.onclick=(function(cid){return function(){delCh(cid);};})(ch.id);
     card.appendChild(xb);el.appendChild(card);
   });
@@ -2535,10 +2535,93 @@ function editSal(id){
   fPrenom.focus();
 }
 
-function delSal(id){if(!confirm("Supprimer ?"))return;D.salaries=D.salaries.filter(function(s){return s.id!==id;});D.absences=D.absences.filter(function(a){return a.salId!==id;});Object.keys(D.cells).forEach(function(k){D.cells[k]=(D.cells[k]||[]).filter(function(x){return x!==id;});});save();RS();if(document.getElementById("pg-planning").classList.contains("on"))RP();}
+/* ===== Départ / anciens salariés / purge RGPD ===== */
+function _salPurgeData(obj,id){
+  if(Array.isArray(obj)){
+    for(var i=obj.length-1;i>=0;i--){var x=obj[i];
+      if(x===id){obj.splice(i,1);continue;}
+      if(x&&typeof x==="object"){
+        if(x.salId===id||x.sal===id||x.salarieId===id||x.from===id||x.to===id){obj.splice(i,1);continue;}
+        _salPurgeData(x,id);}}
+    return;}
+  if(obj&&typeof obj==="object"){
+    Object.keys(obj).forEach(function(k){
+      if(k.indexOf(id)>=0||obj[k]===id){delete obj[k];return;}
+      var v=obj[k];if(v&&typeof v==="object")_salPurgeData(v,id);});}
+}
+function purgeSalData(id){
+  Object.keys(D).forEach(function(k){
+    if(k==="salaries"||k==="anciensSalaries"||k==="purgedSal")return;
+    var v=D[k];if(v&&typeof v==="object")_salPurgeData(v,id);});
+}
+function reapplyPurges(){(D.purgedSal||[]).forEach(function(id){purgeSalData(id);D.anciensSalaries=(D.anciensSalaries||[]).filter(function(a){return a.id!==id;});D.salaries=(D.salaries||[]).filter(function(a){return a.id!==id;});});}
+function delSal(id){
+  var sal=D.salaries.find(function(s){return s.id===id;});if(!sal)return;
+  var nm=(sal.prenom+" "+(sal.nom||"")).trim();
+  var d=prompt("Départ de "+nm+"\n\nDate de départ (AAAA-MM-JJ) :\n\nLe salarié est retiré du planning et des saisies. Ses données sont conservées 1 an dans « Anciens salariés », puis à purger.",new Date().toISOString().slice(0,10));
+  if(d===null)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d.trim())){alert("Date invalide (format AAAA-MM-JJ).");return;}
+  if(!D.anciensSalaries)D.anciensSalaries=[];
+  var rec=JSON.parse(JSON.stringify(sal));rec.depart=d.trim();rec.departTs=Date.now();
+  rec._abs=D.absences.filter(function(a){return a.salId===id;});
+  rec._dem=(D.absDemandes||[]).filter(function(a){return a.salId===id;});
+  rec._form=(D.formations||[]).filter(function(a){return a.salId===id;});
+  D.anciensSalaries.push(rec);
+  D.salaries=D.salaries.filter(function(s){return s.id!==id;});
+  D.absences=D.absences.filter(function(a){return a.salId!==id;});
+  if(D.absDemandes)D.absDemandes=D.absDemandes.filter(function(a){return a.salId!==id;});
+  if(D.formations)D.formations=D.formations.filter(function(a){return a.salId!==id;});
+  Object.keys(D.cells).forEach(function(k){D.cells[k]=(D.cells[k]||[]).filter(function(x){return x!==id;});});
+  save();RS();if(document.getElementById("pg-planning").classList.contains("on"))RP();
+}
+function reintegrerSal(id){
+  var a=(D.anciensSalaries||[]).find(function(x){return x.id===id;});if(!a)return;
+  if(!confirm("Réintégrer "+a.prenom+" "+(a.nom||"")+" dans les salariés actifs ?"))return;
+  var abs=a._abs||[],dem=a._dem||[],frm=a._form||[];
+  delete a._abs;delete a._dem;delete a._form;delete a.depart;delete a.departTs;
+  D.salaries.push(a);
+  D.absences=D.absences.concat(abs);
+  if(!D.absDemandes)D.absDemandes=[];D.absDemandes=D.absDemandes.concat(dem);
+  if(!D.formations)D.formations=[];D.formations=D.formations.concat(frm);
+  D.anciensSalaries=D.anciensSalaries.filter(function(x){return x.id!==id;});
+  save();RS();
+}
+function purgerAncienSal(id){
+  var a=(D.anciensSalaries||[]).find(function(x){return x.id===id;});if(!a)return;
+  var nm=(a.prenom+" "+(a.nom||"")).trim();
+  var t=prompt("SUPPRESSION DÉFINITIVE de toutes les données de "+nm+" :\nfiche (naissance, téléphones, visite médicale), pointages, RTT, validations, absences, demandes, messages, véhicules affectés, observations.\n\nIRRÉVERSIBLE. Pensez à avoir édité le solde de tout compte / la paie avant.\n\nTapez SUPPRIMER pour confirmer :");
+  if(t!=="SUPPRIMER")return;
+  purgeSalData(id);
+  if(!D.purgedSal)D.purgedSal=[];
+  if(D.purgedSal.indexOf(id)<0)D.purgedSal.push(id);
+  D.anciensSalaries=D.anciensSalaries.filter(function(x){return x.id!==id;});
+  saveNow();RS();alert("Toutes les données de "+nm+" ont été supprimées.");
+}
+function renderAnciensSal(el){
+  var L=D.anciensSalaries||[];if(!L.length)return;
+  var box=document.createElement("div");box.style.cssText="margin-top:22px";
+  var now=Date.now(),an=365*24*3600*1000,aPurger=0;
+  L.forEach(function(a){if(now-new Date(a.depart+"T00:00:00").getTime()>an)aPurger++;});
+  var h="<div style='font-weight:600;font-size:14px;margin-bottom:6px'>🗄️ Anciens salariés ("+L.length+")</div>";
+  if(aPurger)h+="<div style='background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:12px'>⚠️ "+aPurger+" ancien(s) salarié(s) parti(s) depuis plus d'1 an : leurs données sont à purger (RGPD).</div>";
+  h+="<div style='font-size:11px;color:var(--muted);margin-bottom:6px'>Données conservées 1 an après le départ, puis à purger. « Purger » supprime définitivement fiche, pointages, RTT, absences, messages…</div>";
+  box.innerHTML=h;
+  var tb=document.createElement("table");tb.style.cssText="width:100%;border-collapse:collapse;font-size:12px";
+  L.slice().sort(function(a,b){return (a.depart||"")<(b.depart||"")?1:-1;}).forEach(function(a){
+    var late=(now-new Date(a.depart+"T00:00:00").getTime())>an;
+    var tr=tb.insertRow();tr.style.cssText="border-bottom:1px solid var(--brd)"+(late?";background:#fef3c7":"");
+    var c1=tr.insertCell();c1.style.cssText="padding:6px 10px;font-weight:500";c1.textContent=(a.prenom||"")+" "+(a.nom||"");
+    var c2=tr.insertCell();c2.style.cssText="padding:6px 10px";c2.textContent="Départ : "+new Date(a.depart+"T00:00:00").toLocaleDateString("fr-FR")+(late?" — à purger":"");
+    var c3=tr.insertCell();c3.style.cssText="padding:6px 10px;text-align:right;white-space:nowrap";
+    var b1=document.createElement("button");b1.className="btn";b1.style.cssText="font-size:11px;padding:2px 8px;margin-right:4px";b1.textContent="↩️ Réintégrer";b1.onclick=function(){reintegrerSal(a.id);};
+    var b2=document.createElement("button");b2.className="btn";b2.style.cssText="font-size:11px;padding:2px 8px;color:#b91c1c";b2.textContent="🗑️ Purger";b2.onclick=function(){purgerAncienSal(a.id);};
+    c3.appendChild(b1);c3.appendChild(b2);
+  });
+  box.appendChild(tb);el.appendChild(box);
+}
 function RS(){
   var el=document.getElementById("sallist");
-  if(!D.salaries.length){el.innerHTML="<div class='empty'><div class='empty-icon'>👷</div><p>Aucun salarié.</p></div>";return;}
+  if(!D.salaries.length){el.innerHTML="<div class='empty'><div class='empty-icon'>👷</div><p>Aucun salarié.</p></div>";renderAnciensSal(el);return;}
   el.innerHTML="";
   // Table layout
   var wrap=document.createElement("div");wrap.style.overflowX="auto";
@@ -2628,6 +2711,7 @@ function RS(){
     tdDel.appendChild(xb);
   });
   wrap.appendChild(table);el.appendChild(wrap);
+  renderAnciensSal(el);
 }
 
 function showQRCode(salId){
