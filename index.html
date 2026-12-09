@@ -209,6 +209,7 @@ body.profile-salarie .tabs{display:none}
     <button class="tb" onclick="TAB('absdemande')">🏖 Demande d'absence</button>
     <button class="tb" onclick="TAB('pointage')">Pointage<span id="pointage-dot" style="display:none;width:8px;height:8px;background:#16a34a;border-radius:50%;margin-left:4px;vertical-align:middle"></span></button>
     <button class="tb" onclick="TAB('monrtt')">📅 Mon RTT</button>
+    <button class="tb" onclick="TAB('consignes')">📋 Consignes</button>
     <button class="tb" onclick="TAB('urgences')">🚨 Urgences</button>
     <button class="tb" onclick="TAB('messages')">💬 Messages<span id="msg-dot" style="display:none;width:8px;height:8px;background:#dc2626;border-radius:50%;margin-left:4px;vertical-align:middle"></span></button>
     <button class="tb" onclick="TAB('indemnites')">Indemnités</button>
@@ -227,6 +228,7 @@ body.profile-salarie .tabs{display:none}
     <option value="absdemande">🏖 Demande d'absence</option>
     <option value="pointage">🕐 Pointage</option>
     <option value="monrtt">📅 Mon RTT</option>
+    <option value="consignes">📋 Consignes</option>
     <option value="urgences">🚨 Urgences</option>
     <option value="messages">💬 Messages</option>
   </select><span id="msg-dot-sal" style="display:none;position:absolute;top:8px;right:10px;width:10px;height:10px;background:#dc2626;border-radius:50%;pointer-events:none"></span></div>
@@ -574,6 +576,14 @@ body.profile-salarie .tabs{display:none}
 <div class="pg" id="pg-monrtt">
   <h2 class="stitle">Mon solde RTT — <span id="mrtt-annee-label"></span></h2>
   <div id="mrtt-wrap"></div>
+</div>
+
+<div class="pg" id="pg-consignes">
+  <h2 class="stitle">📋 Consignes</h2>
+  <div id="consignes-bureau-bar" style="display:none;margin-bottom:12px">
+    <button class="btn" onclick="editConsignes()">✏️ Modifier les consignes</button>
+  </div>
+  <div id="consignes-wrap" style="max-width:680px"></div>
 </div>
 
 <div class="pg" id="pg-urgences">
@@ -1121,7 +1131,7 @@ function buildPublicSnapshot(src){
   });
   return {
     chantiers:pubChantiers,salaries:pubSalaries,vehicules:pubVehicules,
-    absences:pubAbsences,formations:pubFormations,procedures:S.procedures||[],
+    absences:pubAbsences,formations:pubFormations,procedures:S.procedures||[],consignesTxt:S.consignesTxt||"",
     cells:S.cells||{},rowChantiers:S.rowChantiers||{},livraisons:S.livraisons||{},
     vehAssign:S.vehAssign||{},vehIndispo:S.vehIndispo||{},
     _tk:S.publicToken||ensurePublicToken()
@@ -1442,6 +1452,7 @@ function TAB(n){
   if(n==="rttrecap"){RRTTRECAP();}
   if(n==="absdemande"){RABSDEMANDE();if(_currentProfile==="salarie")loadMyPrivateData(function(){renderMesDemandes();});}
   if(n==="monrtt"){if(_currentProfile==="salarie")loadMyPrivateData(function(){RMONRTT();});else loadFromCloud(function(){RMONRTT();});}
+  if(n==="consignes"){RCONSIGNES();}
   if(n==="urgences"){RURGENCES();}
   if(n==="messages"){if(_currentProfile==="salarie")loadMyPrivateData(function(){RMESSAGES();});else loadFromCloud(function(){RMESSAGES();});}
 }
@@ -3356,9 +3367,9 @@ var PROFILES = {
       {name:"Quentin", pin:"82c7725c70dc3411afd70bb4253a3a208a9961844f39ad219b07710b7bcafc84", excludeTabs:["salaries"]},
       {name:"Vincent", pin:"db2e7f1bd5ab9968ae76199b7cc74795ca7404d5a08d78567715ce532f9d2669", excludeTabs:["salaries"]},
       {name:"Valérie", pin:"e8151b2c92fd188cec72b573a289fefc9d06d3116ba4eb2c8a8719ebf15c1270", selfSalId:"sal_1781699849993"}
-    ], color: "#db2777", tabs: ["planning","gantt","rdv","chantiers","salaries","absences","vehicules","formation","pointage","indemnites","urgences","messages"], readOnly: false },
+    ], color: "#db2777", tabs: ["planning","gantt","rdv","chantiers","salaries","absences","vehicules","formation","pointage","indemnites","consignes","urgences","messages"], readOnly: false },
   analyse: { name: "Analyse", pin: "e8151b2c92fd188cec72b573a289fefc9d06d3116ba4eb2c8a8719ebf15c1270", color: "#0891b2", tabs: ["bilan","rttrecap"], readOnly: false },
-  salarie: { name: "Salarié", pin: null, color: "#16a34a", tabs: ["planning","absdemande","pointage","monrtt","urgences","messages"], readOnly: true },
+  salarie: { name: "Salarié", pin: null, color: "#16a34a", tabs: ["planning","absdemande","pointage","monrtt","consignes","urgences","messages"], readOnly: true },
   planningpublic: { name: "Planning (lecture seule)", pin: null, color: "#0891b2", tabs: ["planning"], readOnly: true }
 };
 var _currentProfile = null;
@@ -5842,6 +5853,72 @@ function updateMsgDot(){
 }
 
 // ── URGENCES ──
+// ── CONSIGNES (affichées dans l'espace salarié, modifiables par le Bureau) ──
+var DEFAULT_CONSIGNES=[
+"## Pointage",
+"+ Saisir mes heures chaque jour, ou en fin de journée, au plus tard le vendredi pour la semaine en cours",
+"+ Vérifier mes heures, mon panier, mes trajets, mon transport et ma conduite avant de valider ma semaine",
+"+ Valider ma semaine quand tout est correct",
+"+ Signaler un oubli ou une erreur dans la zone « Messages / observations » sous le tableau de pointage",
+"- Ne pas laisser un pointage incomplet à la clôture du mois",
+"- Ne pas saisir les heures d'un collègue",
+"## Mon espace personnel",
+"+ Garder mon QR code pour moi seul",
+"+ Fermer puis rouvrir l'application si une information ne semble pas à jour",
+"+ Prévenir le Bureau si je change de téléphone ou si je perds mon QR code",
+"- Ne pas partager mon QR code ni le lien du planning en dehors de l'entreprise",
+"- Ne pas diffuser de capture d'écran du planning à l'extérieur",
+"## Messages et observations",
+"+ Écrire de façon courte, claire et polie",
+"- Ne pas écrire d'informations de santé (arrêt, maladie, diagnostic) : prévenir le Bureau directement",
+"- Ne pas utiliser les messages en cas d'urgence : appeler le Bureau, ou le 15 / 18 selon la situation",
+"## Absences et congés",
+"+ Faire ma demande dans l'onglet Absences, le plus tôt possible",
+"- Ne pas considérer une absence comme acceptée avant la réponse du Bureau"
+].join("\n");
+function RCONSIGNES(){
+  var wrap=document.getElementById("consignes-wrap");if(!wrap)return;
+  var bar=document.getElementById("consignes-bureau-bar");
+  if(bar)bar.style.display=(_currentProfile==="bureau")?"block":"none";
+  var txt=(D.consignesTxt&&D.consignesTxt.trim())?D.consignesTxt:DEFAULT_CONSIGNES;
+  function esc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+  var html="",open=false;
+  txt.split("\n").forEach(function(l){
+    l=l.trim();if(!l)return;
+    if(l.indexOf("## ")===0){
+      if(open)html+="</div>";
+      html+="<div style='background:#fff;border:1px solid var(--brd);border-radius:12px;padding:14px 16px;margin-bottom:12px'><div style='font-size:15px;font-weight:700;margin-bottom:8px'>"+esc(l.slice(3))+"</div>";open=true;
+    } else if(l.charAt(0)==="+"){
+      html+="<div style='display:flex;gap:8px;margin:5px 0;font-size:14px'><span style='color:#16a34a;font-weight:700'>✅</span><span>"+esc(l.slice(1).trim())+"</span></div>";
+    } else if(l.charAt(0)==="-"){
+      html+="<div style='display:flex;gap:8px;margin:5px 0;font-size:14px'><span style='color:#dc2626;font-weight:700'>❌</span><span>"+esc(l.slice(1).trim())+"</span></div>";
+    } else {
+      html+="<div style='margin:5px 0;font-size:14px;color:var(--muted)'>"+esc(l)+"</div>";
+    }
+  });
+  if(open)html+="</div>";
+  wrap.innerHTML=html;
+}
+function editConsignes(){
+  var cur=(D.consignesTxt&&D.consignesTxt.trim())?D.consignesTxt:DEFAULT_CONSIGNES;
+  var modal=document.createElement("div");
+  modal.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  var box=document.createElement("div");
+  box.style.cssText="background:#fff;border-radius:12px;padding:18px;width:100%;max-width:640px;max-height:90vh;overflow:auto";
+  box.innerHTML="<div style='font-weight:700;font-size:15px;margin-bottom:6px'>Modifier les consignes</div>"+
+   "<div style='font-size:12px;color:#64748b;margin-bottom:8px'>Une ligne par consigne. <b>## Titre</b> = nouvelle rubrique · <b>+ texte</b> = à faire ✅ · <b>- texte</b> = à ne pas faire ❌</div>"+
+   "<textarea id='cons-txt' style='width:100%;height:360px;border:1px solid #cbd5e1;border-radius:8px;padding:8px;font-size:13px;box-sizing:border-box;font-family:inherit'></textarea>"+
+   "<div style='display:flex;gap:8px;justify-content:flex-end;margin-top:10px'><button class='btn' id='cons-reset'>Remettre le texte par défaut</button><button class='btn' id='cons-cancel'>Annuler</button><button class='btn btn-p' id='cons-save'>Enregistrer</button></div>";
+  modal.appendChild(box);document.body.appendChild(modal);
+  document.getElementById("cons-txt").value=cur;
+  modal.onclick=function(e){if(e.target===modal)modal.remove();};
+  document.getElementById("cons-cancel").onclick=function(){modal.remove();};
+  document.getElementById("cons-reset").onclick=function(){document.getElementById("cons-txt").value=DEFAULT_CONSIGNES;};
+  document.getElementById("cons-save").onclick=function(){
+    D.consignesTxt=document.getElementById("cons-txt").value.trim();
+    save();modal.remove();RCONSIGNES();showToast("✅ Consignes enregistrées");
+  };
+}
 function RURGENCES(){
   var wrap=document.getElementById("urgences-wrap");
   var bar=document.getElementById("urgences-bureau-bar");
