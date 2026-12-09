@@ -1113,7 +1113,7 @@ function buildPublicSnapshot(src){
     return {id:v.id,num:v.num,immat:v.immat,model:v.model,excludeFromPlanning:v.excludeFromPlanning};
   });
   var pubAbsences=(S.absences||[]).map(function(a){
-    return {id:a.id,salId:a.salId,debut:a.debut,fin:a.fin,type:a.type,heureDebut:a.heureDebut,heureFin:a.heureFin};
+    return {id:a.id,salId:a.salId,debut:a.debut,fin:a.fin,type:(a.type==="maladie"?"autre":a.type),heureDebut:a.heureDebut,heureFin:a.heureFin}; // donnée de santé : jamais « maladie » dans la vue publique
   });
   var pubFormations=(S.formations||[]).map(function(f){
     return {salId:f.salId,nextdeb:f.nextdeb,nextfin:f.nextfin};
