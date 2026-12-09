@@ -898,6 +898,11 @@ function loadMyPrivateData(cb){
         var mySal=D.salaries.find(function(s){return s.id===_salLockedId;});
         if(mySal){mySal.visitePrev=mine.visitePrev;mySal.visitePrevHeure=mine.visitePrevHeure;}
       }
+      // Paramètre « sans RTT » : donnée individuelle, retirée de la vue partagée, patchée sur la propre fiche uniquement.
+      if(mine.noRtt!==undefined){
+        var mySal2=D.salaries.find(function(s){return s.id===_salLockedId;});
+        if(mySal2)mySal2.noRtt=!!mine.noRtt;
+      }
     } else if(mine&&mine.error){
       console.log("Worker /me error:",mine.error);
     }
@@ -1115,7 +1120,7 @@ function publicPlanningLink(wk){
 function buildPublicSnapshot(src){
   var S = src||D;
   var pubSalaries=(S.salaries||[]).map(function(s){
-    return {id:s.id,prenom:s.prenom,nom:s.nom,color:s.color,type:s.type,isBureau:s.isBureau,contratDebut:s.contratDebut,contratFin:s.contratFin,excludeTrajetTransport:s.excludeTrajetTransport,noRtt:s.noRtt};
+    return {id:s.id,prenom:s.prenom,nom:s.nom,color:s.color,type:s.type,isBureau:s.isBureau,contratDebut:s.contratDebut,contratFin:s.contratFin,excludeTrajetTransport:s.excludeTrajetTransport};
   });
   var pubChantiers=(S.chantiers||[]).map(function(c){
     return {id:c.id,ref:c.ref,nom:c.nom,adresse:c.adresse,color:c.color,done:c.done};
