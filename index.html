@@ -7341,7 +7341,8 @@ function RPOINTAGE(){
                   var condUnlockId="cond-unlock-"+sal.id+"-"+wk+"-"+di;
                   html+="<div style='display:flex;flex-direction:column;align-items:center;gap:1px'>";
                   html+="<span style='font-size:11px;font-weight:700;color:#16a34a'>"+displayH+"h</span>";
-                  if(isSalMode){
+                  var _salCanUnlockCond=isSalMode&&!bwvOn(sal.id,wk,annee,mois)&&!isWeekLocked(sal.id,wk,mois,annee);
+                  if(isSalMode&&!_salCanUnlockCond){
                     html+="<span style='font-size:9px;color:#16a34a'>✅</span>";
                   } else {
                     html+="<button type='button' id='"+condUnlockId+"' title='Cliquer pour modifier' style='border:none;background:none;cursor:pointer;font-size:10px;color:#16a34a;padding:0;line-height:1'>✅</button>";
