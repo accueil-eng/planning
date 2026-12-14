@@ -6429,62 +6429,48 @@ function setRTTReport(salId,annee,val){
   RRTTRECAP();
 }
 
+// Styles ajoutés : 12 sous-titre Acquis, 13 Posés, 14 Solde, 15 report, 16 solde, 17 solde négatif, 18 acquis, 19 posés, 20 vide
 function exportRTTRecapCSV(){
+  try{RRTTRECAP();}catch(e){}
+  var tbl=document.querySelector("#rttrecap-wrap table");
+  if(!tbl){showToast("⚠️ Aucun récapitulatif à exporter.");return;}
   var annee=parseInt((document.getElementById("rttrecap-annee")||{}).value)||new Date().getFullYear();
-  var MOIS_NOMS=["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
-  if(!D.rttReport)D.rttReport={};
-  if(!D.rttManual)D.rttManual={};
-  var isCutoffYear=(annee===RTT_REPORT_CUTOFF_YEAR);
-  var startMonth=isCutoffYear?(RTT_REPORT_CUTOFF_MONTH+1):1;
-  var sals=D.salaries.filter(function(s){return s.prenom&&s.prenom.trim();});
-  var lines=["RECAPITULATIF RTT "+annee,""];
-  var hdr=["Salarié",isCutoffYear?"Report au 31/05":"Report initial"];
-  for(var m=1;m<=12;m++){hdr.push(MOIS_NOMS[m]+" Acquis");hdr.push(MOIS_NOMS[m]+" Posés");hdr.push(MOIS_NOMS[m]+" Solde");}
-  lines.push(hdr.join("\t"));
-  sals.forEach(function(sal){
-    var reportVal=getRTTReportForYear(sal.id,annee);
-    var row=[(sal.nom?sal.nom+" ":"")+sal.prenom,reportVal];
-    var solde=reportVal;
-    for(var mo=1;mo<=12;mo++){
-      if(mo<startMonth){row.push("");row.push("");row.push("");continue;}
-      var manualAcqKey=sal.id+"|"+annee+"|"+mo+"|acq";
-      var manualPoseKey=sal.id+"|"+annee+"|"+mo+"|pose";
-      var acquis=0,poses=0;
-      if(D.rttManual[manualAcqKey]!==undefined){
-        acquis=parseFloat(D.rttManual[manualAcqKey])||0;
-      } else {
-        var weeks=getWeeksOfMonth(mo,annee);
-        weeks.forEach(function(wk){
-          getDatesOfWeek(wk,annee).forEach(function(dt,di){
-            var inM=(dt.getMonth()+1===mo&&dt.getFullYear()===annee);
-            if(!inM)return;
-            var a=ptGet(mo,annee,"rtt_acq",sal.id,wk,di);
-            acquis+=(a!==""?parseFloat(a)||0:(rttAutoDay(sal.id,dt,di)?0.5:0));
-          });
-        });
-      }
-      if(D.rttManual[manualPoseKey]!==undefined){
-        poses=parseFloat(D.rttManual[manualPoseKey])||0;
-      } else {
-        var weeks2=getWeeksOfMonth(mo,annee);
-        weeks2.forEach(function(wk){
-          getDatesOfWeek(wk,annee).forEach(function(dt,di){
-            var inM=(dt.getMonth()+1===mo&&dt.getFullYear()===annee);
-            if(!inM)return;
-            var p=parseFloat(ptGet(mo,annee,"rtt_pose",sal.id,wk,di))||0;
-            poses+=p;
-          });
-        });
-      }
-      solde=solde+acquis-poses;
-      row.push(acquis.toFixed(1));row.push(poses.toFixed(1));row.push(solde.toFixed(1));
+  var MOIS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+  function num(txt){var t=String(txt).replace(",",".").trim();if(t===""||t==="—"||t==="-")return null;var n=parseFloat(t);return isNaN(n)?null:n;}
+  var isCutoff=(annee===RTT_REPORT_CUTOFF_YEAR);
+  var rows=[[{v:"RÉCAPITULATIF RTT "+annee,s:8}],[]];
+  var hdr1=[{v:"Salarié",s:1},{v:isCutoff?"Report au 31/05":"Report initial",s:6}];
+  var hdr2=[{v:"",s:1},{v:"",s:6}];
+  var merges=[];
+  for(var m=0;m<12;m++){
+    var c0=2+m*3;
+    hdr1.push({v:MOIS[m]+" "+annee,s:1});hdr1.push({v:"",s:1});hdr1.push({v:"",s:1});
+    merges.push(_colL(c0)+"3:"+_colL(c0+2)+"3");
+    hdr2.push({v:"Acquis",s:12});hdr2.push({v:"Posés",s:13});hdr2.push({v:"Solde",s:14});
+  }
+  merges.push("A3:A4","B3:B4");
+  rows.push(hdr1);rows.push(hdr2);
+  var trs=tbl.querySelectorAll("tr");
+  for(var r=2;r<trs.length;r++){
+    var tds=trs[r].querySelectorAll("td");
+    if(tds.length<38)continue;
+    var name=(tds[0].textContent||"").replace(/\s+/g," ").trim();
+    var row=[{v:name,s:2}];
+    var inp0=tds[1].querySelector("input");
+    var rep=num(inp0?inp0.value:tds[1].textContent);
+    row.push({v:rep===null?"":rep,s:15});
+    for(var c=2;c<38;c++){
+      var inp=tds[c].querySelector("input");
+      var n=num(inp?inp.value:tds[c].textContent);
+      var k=(c-2)%3; // 0 acquis, 1 posés, 2 solde
+      var st=k===0?18:(k===1?19:((n!==null&&n<0)?17:16));
+      row.push({v:n===null?"":n,s:n===null?20:st});
     }
-    lines.push(row.join("\t"));
-  });
-  var blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/tab-separated-values;charset=utf-8"});
-  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
-  a.download="Recapitulatif_RTT_"+annee+".csv";a.click();
-  showToast("📥 Export téléchargé !");
+    rows.push(row);
+  }
+  var cols=[26,14];for(var q=0;q<36;q++)cols.push(q%3===2?9:8);
+  downloadXlsx("Recapitulatif_RTT_"+annee+".xlsx",[{name:"RTT "+annee,rows:rows,cols:cols,merges:merges,freeze:{x:2,y:4}}]);
+  showToast("📥 Export Excel téléchargé !");
 }
 
 // Insertion rapide d'un chantier depuis l'onglet Bilan (ex: chantier réalisé avant l'utilisation
@@ -6906,11 +6892,11 @@ function buildXlsx(sheets){
   var bd='<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border>';
   files.push({name:"xl/styles.xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
    '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>'+
-   '<fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="11"/><color rgb="FF7A746C"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF7C3AED"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'+
-   '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1A1916"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF7C3AED"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDE9FE"/><bgColor indexed="64"/></patternFill></fill></fills>'+
+   '<fonts count="13"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="11"/><color rgb="FF7A746C"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF7C3AED"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF166534"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF991B1B"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF1E40AF"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF166534"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF991B1B"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF1E40AF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFDC2626"/><name val="Calibri"/></font></fonts>'+
+   '<fills count="10"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1A1916"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF7C3AED"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDE9FE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDBEAFE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F0FF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/><bgColor indexed="64"/></patternFill></fill></fills>'+
    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+bd+'</borders>'+
    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
-   '<cellXfs count="12">'+
+   '<cellXfs count="21">'+
    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
    '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'+
@@ -6923,7 +6909,7 @@ function buildXlsx(sheets){
    '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>'+
    '<xf numFmtId="164" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>'+
    '<xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>'+
-   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'});
+   '<xf numFmtId="0" fontId="6" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="7" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="8" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="11" fillId="9" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="12" fillId="9" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="9" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="10" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'});
   sheets.forEach(function(sh,si){
     var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"'+(si===0?' tabSelected="1"':'')+'>';
     if(sh.freeze){x+='<pane xSplit="'+sh.freeze.x+'" ySplit="'+sh.freeze.y+'" topLeftCell="'+_colL(sh.freeze.x)+(sh.freeze.y+1)+'" activePane="bottomRight" state="frozen"/>';}
@@ -6943,7 +6929,7 @@ function buildXlsx(sheets){
       });
       x+='</row>';
     });
-    x+='</sheetData></worksheet>';
+    x+='</sheetData>';if(sh.merges&&sh.merges.length)x+='<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(function(m){return '<mergeCell ref="'+m+'"/>';}).join('')+'</mergeCells>';x+='</worksheet>';
     files.push({name:"xl/worksheets/sheet"+(si+1)+".xml",data:x});
   });
   return _zipStore(files);
