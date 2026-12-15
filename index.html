@@ -5665,7 +5665,7 @@ var PT_ROWS = [
 var PT_ZONES = ["Z1A","Z1B","Z2","Z3","Z4","Z5","Z6","Z7","Z8","Z9","Z10"];
 var PT_DAYS  = ["L","M","M","J","V"];
 
-var _obsDraft={};
+var _obsDraft={};var _obsOpen={};
 function getSalObsList(mois,annee,salId){
   var pre=annee+"-"+("0"+mois).slice(-2)+"|obs|"+salId+"|S0|";
   var out=[];
@@ -7668,12 +7668,17 @@ function RPOINTAGE(){
       return h2;
     }
     if(isSalMode){
-      html+="<div style='padding:10px 14px;background:#eff6ff;border-top:1px solid #bfdbfe'>";
-      html+="<label style='display:block;font-size:11px;font-weight:700;color:#1e40af;margin-bottom:4px'>💬 Messages / observations pour Valérie</label>";
-      html+=_obsList(true);
-      html+="<textarea class='pt-sal-obs' data-sal='"+sal.id+"' data-m='"+mois+"' data-a='"+annee+"' placeholder='Un oubli, une précision, une question sur votre pointage...' style='width:100%;min-height:60px;border:1px solid #bfdbfe;border-radius:6px;padding:8px;font-size:14px;resize:vertical;box-sizing:border-box;font-family:inherit'>"+_obsEsc(_obsDraft[sal.id]||"")+"</textarea>";
-      html+="<button type='button' class='pt-sal-obs-send' data-sal='"+sal.id+"' data-m='"+mois+"' data-a='"+annee+"' style='margin-top:6px;height:34px;padding:0 16px;background:#1d4ed8;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer'>Envoyer le message</button>";
-      html+="<div style='font-size:10px;color:#64748b;margin-top:3px'>Vous pouvez envoyer plusieurs messages dans le mois, au fil de l'avancement.</div>";
+      // Bloc replié par défaut (une seule ligne) pour ne pas gêner la lecture du tableau d'heures.
+      var _open=!!(_obsOpen[sal.id]||_obsDraft[sal.id]);
+      html+="<div style='border-top:1px solid #bfdbfe;background:#eff6ff'>";
+      html+="<button type='button' class='pt-obs-toggle' data-sal='"+sal.id+"' style='display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;padding:0 14px;border:none;background:none;color:#1e40af;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit'><span>💬 Message pour Valérie"+(salObsList.length?" ("+salObsList.length+" envoyé"+(salObsList.length>1?"s":"")+")":"")+"</span><span>"+(_open?"▾":"▸")+"</span></button>";
+      if(_open){
+        html+="<div style='padding:0 14px 10px'>";
+        html+=_obsList(true);
+        html+="<textarea class='pt-sal-obs' data-sal='"+sal.id+"' data-m='"+mois+"' data-a='"+annee+"' placeholder='Un oubli, une précision, une question...' style='width:100%;min-height:44px;border:1px solid #bfdbfe;border-radius:6px;padding:8px;font-size:14px;resize:vertical;box-sizing:border-box;font-family:inherit'>"+_obsEsc(_obsDraft[sal.id]||"")+"</textarea>";
+        html+="<button type='button' class='pt-sal-obs-send' data-sal='"+sal.id+"' data-m='"+mois+"' data-a='"+annee+"' style='margin-top:6px;height:32px;padding:0 16px;background:#1d4ed8;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer'>Envoyer</button>";
+        html+="</div>";
+      }
       html+="</div>";
     } else if(salObsList.length){
       html+="<div style='padding:10px 14px;background:#fef3c7;border-top:2px solid #f59e0b'>";
@@ -7697,6 +7702,12 @@ function RPOINTAGE(){
 
   wrap.innerHTML=html;
   // Messages du salarié : brouillon conservé, envoi par bouton, suppression de ses propres messages
+  wrap.querySelectorAll(".pt-obs-toggle").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var id=btn.dataset.sal;_obsOpen[id]=!(_obsOpen[id]||_obsDraft[id]);if(!_obsOpen[id])_obsDraft[id]="";
+      RPOINTAGE();
+    });
+  });
   wrap.querySelectorAll(".pt-sal-obs").forEach(function(ta){
     ta.addEventListener("input",function(){_obsDraft[ta.dataset.sal]=ta.value;});
   });
