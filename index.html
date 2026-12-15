@@ -786,7 +786,13 @@ function isFerie(dt){
 function rttAutoDay(salId,dt,di){
   if(di>=4||isFerie(dt))return false;
   var s=D.salaries.find(function(x){return x.id===salId;});
-  return !(s&&s.noRtt);
+  if(s&&s.noRtt)return false;
+  // Pas de RTT acquis le jour où le salarié pose du RTT (demi-journée ou journée) : sinon la journée dépasse 7h30.
+  try{
+    var pose=parseFloat(ptGet(dt.getMonth()+1,dt.getFullYear(),"rtt_pose",salId,getISOWeek(dt),di))||0;
+    if(pose>0)return false;
+  }catch(e){}
+  return true;
 }
 function getFerrieLabel(dt){
   var year=dt.getFullYear();
