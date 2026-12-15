@@ -1212,7 +1212,15 @@ function _deepMergePreferLocal(remote, local){
         if(t!==null&&t<=_mergeBaseTs)return; // supprimé localement
         byId[x.id]=x;order.push(x.id);
       });
-      local.forEach(function(x){byId[x.id]=x;order.push(x.id);}); // les modifs locales (y compris nouvelles) priment
+      var remoteById={};remote.forEach(function(x){remoteById[x.id]=x;});
+      local.forEach(function(x){
+        // Une décision déjà prise ailleurs (acceptée / refusée) ne doit pas être annulée par une version locale périmée encore « en attente ».
+        var rx=remoteById[x.id];
+        if(rx&&(rx.status==="accepted"||rx.status==="refused")&&x.status!==rx.status&&(x.status===undefined||x.status==="pending")){
+          x=Object.assign({},x,{status:rx.status});
+        }
+        byId[x.id]=x;order.push(x.id);
+      }); // les modifs locales (y compris nouvelles) priment
       var seen={};return order.filter(function(k){if(seen[k])return false;seen[k]=1;return true;}).map(function(k){return byId[k];});
     }
     // Tableaux simples (ex: liste de salIds sur une case de planning) : la version locale prime,
