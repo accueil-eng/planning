@@ -5989,7 +5989,7 @@ var DEFAULT_CONSIGNES=[
 "+ Saisir mes heures chaque jour, ou en fin de journée, au plus tard le vendredi pour la semaine en cours",
 "+ Vérifier mes heures, mon panier, mes trajets, mon transport et ma conduite avant de valider ma semaine",
 "+ Valider ma semaine quand tout est correct",
-"+ Signaler un oubli ou une erreur dans la zone « Messages / observations » sous le tableau de pointage",
+"+ Signaler un oubli ou une erreur dans la zone « Précision sur mon pointage » sous le tableau de pointage",
 "- Ne pas laisser un pointage incomplet à la clôture du mois",
 "- Ne pas saisir les heures d'un collègue",
 "## Mon espace personnel",
@@ -5999,6 +5999,7 @@ var DEFAULT_CONSIGNES=[
 "- Ne pas partager mon QR code ni le lien du planning en dehors de l'entreprise",
 "- Ne pas diffuser de capture d'écran du planning à l'extérieur",
 "## Messages et observations",
+"+ Pointage : utiliser « Précision sur mon pointage » (oubli, erreur, chantier). Autre demande : onglet Messages",
 "+ Écrire de façon courte, claire et polie",
 "- Ne pas écrire d'informations de santé (arrêt, maladie, diagnostic) : prévenir le Bureau directement",
 "- Ne pas utiliser les messages en cas d'urgence : appeler le Bureau, ou le 15 / 18 selon la situation",
@@ -7671,11 +7672,11 @@ function RPOINTAGE(){
       // Bloc replié par défaut (une seule ligne) pour ne pas gêner la lecture du tableau d'heures.
       var _open=!!(_obsOpen[sal.id]||_obsDraft[sal.id]);
       html+="<div style='border-top:1px solid #bfdbfe;background:#eff6ff'>";
-      html+="<button type='button' class='pt-obs-toggle' data-sal='"+sal.id+"' style='display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;padding:0 14px;border:none;background:none;color:#1e40af;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit'><span>💬 Message pour Valérie"+(salObsList.length?" ("+salObsList.length+" envoyé"+(salObsList.length>1?"s":"")+")":"")+"</span><span>"+(_open?"▾":"▸")+"</span></button>";
+      html+="<button type='button' class='pt-obs-toggle' data-sal='"+sal.id+"' style='display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;padding:0 14px;border:none;background:none;color:#1e40af;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit'><span>💬 Précision sur mon pointage"+(salObsList.length?" ("+salObsList.length+" envoyé"+(salObsList.length>1?"s":"")+")":"")+"</span><span>"+(_open?"▾":"▸")+"</span></button>";
       if(_open){
         html+="<div style='padding:0 14px 10px'>";
         html+=_obsList(true);
-        html+="<textarea class='pt-sal-obs' data-sal='"+sal.id+"' data-m='"+mois+"' data-a='"+annee+"' placeholder='Un oubli, une précision, une question...' style='width:100%;min-height:44px;border:1px solid #bfdbfe;border-radius:6px;padding:8px;font-size:14px;resize:vertical;box-sizing:border-box;font-family:inherit'>"+_obsEsc(_obsDraft[sal.id]||"")+"</textarea>";
+        html+="<textarea class='pt-sal-obs' data-sal='"+sal.id+"' data-m='"+mois+"' data-a='"+annee+"' placeholder='Un oubli, une erreur, une précision sur ce mois. Autre demande : onglet Messages.' style='width:100%;min-height:44px;border:1px solid #bfdbfe;border-radius:6px;padding:8px;font-size:14px;resize:vertical;box-sizing:border-box;font-family:inherit'>"+_obsEsc(_obsDraft[sal.id]||"")+"</textarea>";
         html+="<button type='button' class='pt-sal-obs-send' data-sal='"+sal.id+"' data-m='"+mois+"' data-a='"+annee+"' style='margin-top:6px;height:32px;padding:0 16px;background:#1d4ed8;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer'>Envoyer</button>";
         html+="</div>";
       }
