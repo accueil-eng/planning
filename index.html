@@ -2473,6 +2473,7 @@ function editCh(id){
   fNom.focus();
 }
 
+var _chArchOpen=false;
 function RC(){
   var crField=document.getElementById("cr");
   if(crField&&!crField.value&&!crField.dataset.userEdited){
@@ -2490,7 +2491,7 @@ function RC(){
     if(!rb)return -1;
     return ra.localeCompare(rb,undefined,{numeric:true});
   });
-  sorted.forEach(function(ch){
+  function mkChCard(ch,target){
     var card=document.createElement("div");card.className="icard";if(ch.done)card.style.opacity=".5";
     var dot=document.createElement("div");dot.className="icard-dot";dot.style.background=ch.color;card.appendChild(dot);
     var info=document.createElement("div");info.className="icard-info";
@@ -2507,10 +2508,20 @@ function RC(){
     var eb=document.createElement("button");eb.className="btn";eb.style.cssText="font-size:11px;padding:2px 8px;margin-right:4px";eb.textContent="✏️";
     eb.onclick=(function(cid){return function(){editCh(cid);};})(ch.id);
     card.appendChild(eb);
-    var xb=document.createElement("button");xb.className="bico";xb.textContent="×";xb.title="Départ du salarié";
+    var xb=document.createElement("button");xb.className="bico";xb.textContent="×";xb.title="Supprimer le chantier";
     xb.onclick=(function(cid){return function(){delCh(cid);};})(ch.id);
-    card.appendChild(xb);el.appendChild(card);
-  });
+    card.appendChild(xb);target.appendChild(card);
+  }
+  var actives=sorted.filter(function(c){return !c.done;}),dones=sorted.filter(function(c){return c.done;});
+  actives.forEach(function(ch){mkChCard(ch,el);});
+  if(dones.length){
+    var bar=document.createElement("button");bar.type="button";
+    bar.style.cssText="display:flex;align-items:center;justify-content:space-between;width:100%;margin:14px 0 6px;padding:9px 14px;border:1px solid var(--brd);border-radius:8px;background:var(--surface,#f6f4f0);font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit";
+    bar.innerHTML="<span>🗄️ Chantiers terminés ("+dones.length+")</span><span>"+(_chArchOpen?"▾":"▸")+"</span>";
+    bar.onclick=function(){_chArchOpen=!_chArchOpen;RC();};
+    el.appendChild(bar);
+    if(_chArchOpen)dones.forEach(function(ch){mkChCard(ch,el);});
+  }
 }
 
 // ── SALARIÉS ──
@@ -2747,7 +2758,7 @@ function RS(){
     var qb=document.createElement("button");qb.className="btn";qb.style.cssText="font-size:11px;padding:2px 8px;margin-right:4px";qb.textContent="📱";qb.title="QR code Mon Pointage";
     qb.onclick=(function(sid){return function(){showQRCode(sid);};})(sal.id);
     tdDel.appendChild(qb);
-    var xb=document.createElement("button");xb.className="bico";xb.textContent="×";
+    var xb=document.createElement("button");xb.className="bico";xb.textContent="×";xb.title="Départ du salarié";
     xb.onclick=(function(sid){return function(){delSal(sid);};})(sal.id);
     tdDel.appendChild(xb);
   });
