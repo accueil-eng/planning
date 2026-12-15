@@ -2480,9 +2480,22 @@ function RC(){
     crField.value=suggestNextChantierRef().nextRef;
   }
   var el=document.getElementById("chlist");
+  // Recherche : champ créé une seule fois au-dessus de la liste (le focus reste donc dans le champ pendant la frappe)
+  if(!document.getElementById("chsearch")){
+    var sw=document.createElement("div");sw.style.cssText="margin:0 0 10px;position:relative";
+    sw.innerHTML="<input id='chsearch' type='search' placeholder='🔍 Rechercher un chantier (code, nom, ville…)' autocomplete='off' style='width:100%;height:36px;border:1px solid var(--brd);border-radius:8px;padding:0 12px;font-size:13px;box-sizing:border-box;font-family:inherit'>";
+    el.parentNode.insertBefore(sw,el);
+    sw.firstChild.addEventListener("input",function(){RC();});
+  }
+  var _q=((document.getElementById("chsearch")||{}).value||"").trim().toLowerCase();
+  function _norm(t){return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
   if(!D.chantiers.length){el.innerHTML="<div class='empty'><div class='empty-icon'>🏗</div><p>Aucun chantier.</p></div>";return;}
   el.innerHTML="";
-  var sorted=D.chantiers.slice().sort(function(a,b){
+  var sorted=D.chantiers.slice().filter(function(c){
+    if(!_q)return true;
+    var qn=_norm(_q);
+    return _norm((c.ref||"")+" "+(c.nom||"")+" "+(c.ville||"")+" "+(c.adresse||"")+" "+(c.cp||"")).indexOf(qn)>=0;
+  }).sort(function(a,b){
     var doneDiff=(a.done?1:0)-(b.done?1:0);
     if(doneDiff!==0)return doneDiff;
     var ra=(a.ref||"").trim(),rb=(b.ref||"").trim();
@@ -2513,14 +2526,15 @@ function RC(){
     card.appendChild(xb);target.appendChild(card);
   }
   var actives=sorted.filter(function(c){return !c.done;}),dones=sorted.filter(function(c){return c.done;});
+  if(_q&&!sorted.length){el.innerHTML="<div class='empty'><div class='empty-icon'>🔍</div><p>Aucun chantier ne correspond à « "+_q.replace(/[<>&]/g,"")+" ».</p></div>";return;}
   actives.forEach(function(ch){mkChCard(ch,el);});
   if(dones.length){
     var bar=document.createElement("button");bar.type="button";
     bar.style.cssText="display:flex;align-items:center;justify-content:space-between;width:100%;margin:14px 0 6px;padding:9px 14px;border:1px solid var(--brd);border-radius:8px;background:var(--surface,#f6f4f0);font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit";
-    bar.innerHTML="<span>🗄️ Chantiers terminés ("+dones.length+")</span><span>"+(_chArchOpen?"▾":"▸")+"</span>";
+    bar.innerHTML="<span>🗄️ Chantiers terminés ("+dones.length+")</span><span>"+((_chArchOpen||_q)?"▾":"▸")+"</span>";
     bar.onclick=function(){_chArchOpen=!_chArchOpen;RC();};
     el.appendChild(bar);
-    if(_chArchOpen)dones.forEach(function(ch){mkChCard(ch,el);});
+    if(_chArchOpen||_q)dones.forEach(function(ch){mkChCard(ch,el);});
   }
 }
 
