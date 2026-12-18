@@ -6373,7 +6373,12 @@ function RRTTRECAP(){
   if(!D.rttReport)D.rttReport={};
   if(!D.rttManual)D.rttManual={}; // overrides manuels: D.rttManual[salId+"|"+annee+"|"+mois+"|acq"/"pose"]
 
-  var sals=D.salaries.filter(function(s){return s.prenom&&s.prenom.trim();});
+  var sals=D.salaries.filter(function(s){
+    if(!(s.prenom&&s.prenom.trim()))return false;
+    if(s.type==="interimaire"||s.type==="stagiaire")return false; // pas de RTT pour intérimaires et stagiaires
+    var t=((s.prenom||"")+" "+(s.nom||"")).toLowerCase();
+    return t.indexOf("interim")<0&&t.indexOf("int\u00e9rim")<0&&t.indexOf("stagiaire")<0;
+  });
 
   var html="<div style='overflow-x:auto;max-height:75vh;overflow-y:auto'><table style='border-collapse:collapse;font-size:11px'>";
   html+="<tr>";
